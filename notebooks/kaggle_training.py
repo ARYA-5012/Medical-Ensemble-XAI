@@ -16,25 +16,55 @@
 # %% [markdown]
 # ## 1. Setup & Installation
 
-# %%
-# Install dependencies (run once per session)
-# !pip install pytorch-lightning torchmetrics pytorch-grad-cam albumentations omegaconf -q
+# Install dependencies and clone project from GitHub
+# !pip install pytorch-lightning torchmetrics pytorch-grad-cam albumentations captum shap -q
+# !git clone https://github.com/ARYA-5012/Medical-Ensemble-XAI.git /kaggle/working/xai-project
+# !pip install -e /kaggle/working/xai-project/ -q
 
 # %%
 import os
 import sys
+import subprocess
 import numpy as np
 import torch
 import pytorch_lightning as pl
 from pathlib import Path
 
-# Add project to path
-# ── OPTION A: If you uploaded the full repo as a Kaggle dataset ──
-# sys.path.insert(0, '/kaggle/input/medical-ensemble-xai/')
-# ── OPTION B: If you cloned the repo into the working directory ──
-sys.path.insert(0, '/kaggle/working/medical-ensemble-xai/')
-# ── OPTION C: If the src/ folder is in the current directory ──
-sys.path.insert(0, '.')
+# ── Auto-setup: clone repo & install if src isn't importable ──
+PROJECT_DIR = "/kaggle/working/xai-project"
+
+try:
+    import src
+    print("✅ src package already installed")
+except ImportError:
+    print("⚠️ src not found. Setting up project...")
+
+    # Step 1: Install ML dependencies
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "-q",
+        "pytorch-lightning", "torchmetrics", "pytorch-grad-cam",
+        "albumentations", "captum", "shap", "pydicom",
+    ])
+
+    # Step 2: Clone the repo (skip if already cloned)
+    if not Path(PROJECT_DIR).exists():
+        subprocess.check_call([
+            "git", "clone",
+            "https://github.com/ARYA-5012/Medical-Ensemble-XAI.git",
+            PROJECT_DIR,
+        ])
+        print(f"✅ Cloned repo to {PROJECT_DIR}")
+    else:
+        print(f"✅ Repo already exists at {PROJECT_DIR}")
+
+    # Step 3: Install as editable package (registers 'src' properly)
+    subprocess.check_call([
+        sys.executable, "-m", "pip", "install", "-e", PROJECT_DIR, "-q",
+    ])
+    print("✅ Installed src package")
+
+# Ensure project is on path as fallback
+sys.path.insert(0, PROJECT_DIR)
 
 print(f"PyTorch:    {torch.__version__}")
 print(f"Lightning:  {pl.__version__}")
