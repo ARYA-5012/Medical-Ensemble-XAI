@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+  # ── FastAPI Inference Server ────────────────────────────────────────────
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - CONFIG_PATH=configs/default.yaml
+      - MODEL1_CHECKPOINT=checkpoints/efficientnet/best.ckpt
+      - MODEL2_CHECKPOINT=checkpoints/densenet/best.ckpt
+      - DEVICE=cpu
+    volumes:
+      - ../checkpoints:/app/checkpoints
+      - ../outputs:/app/outputs
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── MLflow Tracking Server ─────────────────────────────────────────────
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.8.0
+    ports:
+      - "5000:5000"
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:///mlflow.db --default-artifact-root /mlruns
+    volumes:
+      - mlflow_data:/mlruns
+      - mlflow_db:/mlflow.db
+    restart: unless-stopped
+
+volumes:
+  mlflow_data:
+  mlflow_db:

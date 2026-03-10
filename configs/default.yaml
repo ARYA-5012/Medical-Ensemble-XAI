@@ -1,0 +1,153 @@
+# ==============================================================================
+# Medical Ensemble XAI — Default Configuration
+# ==============================================================================
+
+# ── Dataset ──────────────────────────────────────────────────────────────────
+# CheXpert-v1.0-small (Stanford)
+# Kaggle: https://www.kaggle.com/datasets/ashery/chexpert
+# Structure:
+#   CheXpert-v1.0-small/
+#   ├── train.csv            (223,414 rows)
+#   ├── valid.csv            (234 rows)
+#   ├── train/               (patient subdirectories → JPGs)
+#   └── valid/               (patient subdirectories → JPGs)
+#
+# Labels: 1 = positive, 0 = negative, -1 = uncertain, NaN = unmentioned
+data:
+  dataset_name: "chexpert"
+  data_dir: "data/raw/CheXpert-v1.0-small"        # root of the extracted dataset
+  processed_dir: "data/processed"
+  train_csv: "data/raw/CheXpert-v1.0-small/train.csv"
+  valid_csv: "data/raw/CheXpert-v1.0-small/valid.csv"
+  image_col: "Path"
+
+  # ── All 14 CheXpert observation labels ──
+  all_label_cols:
+    - "No Finding"
+    - "Enlarged Cardiomediastinum"
+    - "Cardiomegaly"
+    - "Lung Opacity"
+    - "Lung Lesion"
+    - "Edema"
+    - "Consolidation"
+    - "Pneumonia"
+    - "Atelectasis"
+    - "Pneumothorax"
+    - "Pleural Effusion"
+    - "Pleural Other"
+    - "Fracture"
+    - "Support Devices"
+
+  # ── 5 Competition Task classes (CheXpert leaderboard) ──
+  # These 5 pathologies are the standard benchmark for CheXpert
+  label_cols:
+    - "Atelectasis"
+    - "Cardiomegaly"
+    - "Consolidation"
+    - "Edema"
+    - "Pleural Effusion"
+  num_classes: 5
+
+  # How to handle -1 (uncertain) labels:
+  #   "ones"   → U-Ones policy (treat uncertain as positive) — RECOMMENDED
+  #   "zeros"  → U-Zeros policy (treat uncertain as negative)
+  #   "ignore" → set to 0, mask out in loss (U-Ignore policy)
+  uncertainty_policy: "ones"
+
+  # Frontal-only filtering (recommended — lateral views add noise)
+  frontal_only: true
+
+  # CheXpert has its own train/valid split, so we split train → train+val
+  train_split: 0.9
+  val_split: 0.1
+  test_split: 0.0                                  # use valid.csv as test set
+  num_workers: 4
+
+# ── Preprocessing ────────────────────────────────────────────────────────────
+preprocessing:
+  image_size: 384                          # EfficientNetV2-M native resolution
+  normalization:
+    mean: [0.485, 0.456, 0.406]            # ImageNet statistics
+    std: [0.229, 0.224, 0.225]
+  apply_clahe: true
+  clahe_clip_limit: 2.0
+  clahe_tile_grid_size: 8
+
+# ── Augmentation ─────────────────────────────────────────────────────────────
+augmentation:
+  rotation_limit: 15
+  horizontal_flip_prob: 0.5
+  brightness_limit: 0.15
+  contrast_limit: 0.15
+  elastic_transform:
+    alpha: 50
+    sigma: 5
+    prob: 0.2
+  coarse_dropout:
+    max_holes: 8
+    max_height: 32
+    max_width: 32
+    prob: 0.3
+
+# ── Model ────────────────────────────────────────────────────────────────────
+model:
+  efficientnet:
+    name: "efficientnet_v2_m"
+    pretrained: true
+    dropout_rate: 0.3
+    freeze_backbone_epochs: 5              # Freeze backbone for N epochs, then unfreeze
+  densenet:
+    name: "densenet121"
+    pretrained: true
+    dropout_rate: 0.3
+    freeze_backbone_epochs: 5
+
+# ── Training ─────────────────────────────────────────────────────────────────
+training:
+  batch_size: 16
+  max_epochs: 50
+  learning_rate: 1.0e-4
+  weight_decay: 1.0e-5
+  scheduler: "cosine_warm_restarts"        # cosine_warm_restarts | reduce_on_plateau
+  scheduler_params:
+    T_0: 10
+    T_mult: 2
+    eta_min: 1.0e-7
+  early_stopping:
+    monitor: "val_auc"
+    patience: 7
+    mode: "max"
+  gradient_clip_val: 1.0
+  precision: 16                            # Mixed precision training
+  accumulate_grad_batches: 2
+
+# ── MC Dropout / Uncertainty ─────────────────────────────────────────────────
+uncertainty:
+  mc_forward_passes: 50                    # T = number of stochastic passes
+  uncertainty_threshold_high: 0.7
+  uncertainty_threshold_medium: 0.4
+
+# ── Ensemble ─────────────────────────────────────────────────────────────────
+ensemble:
+  fusion_strategy: "uncertainty_weighted"  # uncertainty_weighted | average | learned
+  temperature_scaling: true
+
+# ── GSAS (Grad-CAM Spatial Agreement Score) ──────────────────────────────────
+gsas:
+  binarize_threshold: 0.5                 # Threshold for heatmap binarization
+  high_trust: 0.7
+  medium_trust: 0.4
+  smoothing_sigma: 1.0                    # Gaussian smoothing on heatmaps
+
+# ── Experiment Tracking ──────────────────────────────────────────────────────
+mlflow:
+  tracking_uri: "mlruns"
+  experiment_name: "medical-ensemble-xai"
+
+# ── API ──────────────────────────────────────────────────────────────────────
+api:
+  host: "0.0.0.0"
+  port: 8000
+  model_dir: "checkpoints"
+  gradcam_output_dir: "outputs/gradcam"
+  max_upload_size_mb: 50

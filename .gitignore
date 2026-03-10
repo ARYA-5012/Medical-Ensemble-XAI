@@ -1,0 +1,43 @@
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ── Virtual envs ─────────────────────────────────────────────
+venv/
+.venv/
+env/
+
+# ── IDE ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Data (large files) ──────────────────────────────────────
+data/raw/
+data/processed/
+*.dcm
+*.dicom
+
+# ── Model checkpoints ───────────────────────────────────────
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# ── MLflow ───────────────────────────────────────────────────
+mlruns/
+mlflow.db
+
+# ── Misc ─────────────────────────────────────────────────────
+.env
+.DS_Store
+Thumbs.db
+*.log
+outputs/
